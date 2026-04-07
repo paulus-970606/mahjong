@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>日麻計點大師</title>
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- React & Babel CDN -->
+    <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        /* Reset and base styles */
+        :root {
+            --bg-color: #1a1a1a;
+            --panel-bg: rgba(40, 40, 40, 0.9);
+            --panel-border: rgba(255, 255, 255, 0.15);
+            --text-primary: #ffffff;
+            --text-secondary: #bbbbbb;
+            --accent-color: #4facfe;
+            --accent-hover: #00f2fe;
+            --danger-color: #ff4d4f;
+            --success-color: #52c41a;
+            --dealer-color: #faad14;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            font-family: 'Noto Sans TC', sans-serif;
+            overflow: hidden;
+            touch-action: none;
+            user-select: none;
+        }
+
+        .table-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: radial-gradient(circle, #2a2a2a 0%, #111111 100%);
+        }
+
+        .center-board {
+            position: absolute;
+            width: 140px;
+            height: 140px;
+            background: var(--panel-bg);
+            border: 1px solid var(--panel-border);
+            border-radius: 20px;
+            backdrop-filter: blur(10px);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+
+        .center-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 6px 0;
+        }
+
+        .icon-riichi {
+            color: var(--danger-color);
+        }
+
+        .icon-honba {
+            color: var(--accent-color);
+        }
+
+        .player-zone {
+            position: absolute;
+            width: 180px;
+            height: 110px;
+            background: var(--panel-bg);
+            border: 1px solid var(--panel-border);
+            border-radius: 16px;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+            align-items: center;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+            padding-top: 10px;
+            box-sizing: border-box;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+        }
+
+        .player-zone.dealer {
+            border: 2px solid var(--dealer-color);
+            box-shadow: 0 0 15px rgba(250, 173, 20, 0.3);
+        }
+
+        .player-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 2px;
+        }
+
+        .player-name {
+            font-size: 1.1rem;
+            color: var(--text-secondary);
+        }
+
+        .dealer-badge {
+            color: var(--dealer-color);
+            font-size: 0.8rem;
+            background: rgba(250, 173, 20, 0.2);
+            padding: 2px 6px;
+            border-radius: 4px;
+        }
+
+        .player-score {
+            font-size: 2.2rem;
+            font-weight: 700;
+            cursor: pointer;
+            letter-spacing: 1px;
+        }
+
+        .player-score:active {
+            opacity: 0.7;
+        }
+
+        .player-score.negative {
+            color: var(--danger-color);
+        }
+
+        .riichi-stick-indicator {
+            position: absolute;
+            top: -15px;
+            width: 80px;
+            height: 8px;
+            background: #fff;
+            border-radius: 4px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+        }
+
+        .riichi-stick-indicator::after {
+            content: '';
+            width: 10px;
+            height: 10px;
+            background: var(--danger-color);
+            border-radius: 50%;
+        }
+
+        .action-trigger {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: rgba(255, 255, 255, 0.05);
+            text-align: center;
+            padding: 8px 0;
+            border-bottom-left-radius: 16px;
+            border-bottom-right-radius: 16px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            color: var(--accent-color);
+            font-weight: bold;
+        }
+
+        .action-trigger:active {
+            background: rgba(255, 255, 255, 0.15)
+        }
+
+        .pos-0 {
+            bottom: 12%;
+            left: 50%;
+            transform: translateX(-50%) rotate(0deg);
+        }
+
+        .pos-1 {
+            right: -15px;
+            top: 50%;
+            transform: translateY(-50%) rotate(-90deg);
+        }
+
+        .pos-2 {
+            top: 12%;
+            left: 50%;
+            transform: translateX(-50%) rotate(180deg);
+        }
+
+        .pos-3 {
+            left: -15px;
+            top: 50%;
+            transform: translateY(-50%) rotate(90deg);
+        }
+
+        @media (max-width: 450px) {
+            .center-board {
+                width: 120px;
+                height: 120px;
+                font-size: 1rem;
+            }
+
+            .pos-1 {
+                right: -25px;
+            }
+
+            .pos-3 {
+                left: -25px;
+            }
+        }
+
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.85);
+            z-index: 100;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-content {
+            background: #252525;
+            border: 1px solid #444;
+            border-radius: 16px;
+            padding: 24px;
+            width: 90%;
+            max-width: 320px;
+            box-shadow: 0 10px 50px rgba(0, 0, 0, 0.8);
+            position: relative;
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .modal-title {
+            margin-top: 0;
+            text-align: center;
+            font-size: 1.5rem;
+            margin-bottom: 20px;
+        }
+
+        .close-btn {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: none;
+            border: none;
+            color: #aaa;
+            font-size: 1.5rem;
+            cursor: pointer;
+            padding: 0;
+            line-height: 1;
+        }
+
+        .close-btn:active {
+            color: #fff;
+        }
+
+        .action-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .btn {
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            cursor: pointer;
+            width: 100%;
+        }
+
+        .btn:active {
+            opacity: 0.8;
+            transform: scale(0.98);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #1890ff, #36cfc9);
+            color: white;
+        }
+
+        .btn-danger {
+            background: var(--danger-color);
+            color: white;
+        }
+
+        .btn-secondary {
+            background: #444;
+            color: white;
+            border: 1px solid #555;
+        }
+
+        .btn-success {
+            background: var(--success-color);
+            color: white;
+        }
+
+        .btn-block {
+            grid-column: span 2;
+        }
+
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 6px;
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        .form-control {
+            width: 100%;
+            padding: 12px;
+            background: #111;
+            border: 1px solid #333;
+            color: white;
+            border-radius: 8px;
+            font-size: 1.2rem;
+            box-sizing: border-box;
+        }
+
+        .flex-row {
+            display: flex;
+            gap: 12px;
+        }
+
+        .flex-row>div {
+            flex: 1;
+        }
+
+        .checkbox-label {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px;
+            background: #1a1a1a;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            cursor: pointer;
+            border: 1px solid #333;
+        }
+
+        .checkbox-label input[type="checkbox"] {
+            transform: scale(1.5);
+        }
+
+        .rot-0 {
+            transform: rotate(0deg);
+        }
+
+        .rot-1 {
+            transform: rotate(-90deg);
+        }
+
+        .rot-2 {
+            transform: rotate(180deg);
+        }
+
+        .rot-3 {
+            transform: rotate(90deg);
+        }
+    </style>
+</head>
+
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        const MahjongCalc = {
+            calculate: function (han, fu, isDealer, isTsumo) {
+                if (han == null || typeof han !== 'number' || han < 1) han = 1;
+                let base = 0;
+                if (han >= 5) {
+                    if (han === 5) base = 2000;
+                    else if (han >= 6 && han <= 7) base = 3000;
+                    else if (han >= 8 && han <= 9) base = 4000;
+                    else if (han >= 10 && han <= 12) base = 6000;
+                    else base = 8000;
+                } else {
+                    if (fu == null || typeof fu !== 'number' || fu < 20) fu = 20;
+                    base = fu * Math.pow(2, han + 2);
+                    if (base > 2000) base = 2000;
+                }
+                const roundUpTo100 = (num) => Math.ceil(num / 100) * 100;
+                if (isTsumo) {
+                    if (isDealer) return { all: roundUpTo100(base * 2) };
+                    else return { dealer: roundUpTo100(base * 2), child: roundUpTo100(base) };
+                } else {
+                    let total = isDealer ? base * 6 : base * 4;
+                    return { total: roundUpTo100(total) };
+                }
+            },
+            calculateRyukyoku: function (tenpaiList) {
+                const tenpaiCount = tenpaiList.filter(t => t).length;
+                const scores = [0, 0, 0, 0];
+                if (tenpaiCount === 0 || tenpaiCount === 4) return scores;
+                const plus = 3000 / tenpaiCount;
+                const minus = -(3000 / (4 - tenpaiCount));
+                for (let i = 0; i < 4; i++) scores[i] = tenpaiList[i] ? plus : minus;
+                return scores;
+            }
+        };
+
+        const WINDS = ['東', '南', '西', '北'];
+
+        function App() {
+            const [scores, setScores] = useState([25000, 25000, 25000, 25000]);
+            const [isRiichi, setIsRiichi] = useState([false, false, false, false]);
+            const [dealerIdx, setDealerIdx] = useState(0);
+            const [round, setRound] = useState({ wind: 0, num: 1 }); // 東1局
+            const [honba, setHonba] = useState(0);
+            const [riichiSticks, setRiichiSticks] = useState(0);
+
+            const [activeModal, setActiveModal] = useState(null);
+            const [activePlayer, setActivePlayer] = useState(null);
+
+            const [han, setHan] = useState(1);
+            const [fu, setFu] = useState(30);
+            const [targetPlayer, setTargetPlayer] = useState('');
+            const [tenpaiList, setTenpaiList] = useState([true, true, true, true]);
+            const [editScoreValue, setEditScoreValue] = useState("");
+            const [history, setHistory] = useState([]);
+
+            const saveHistory = () => {
+                setHistory(prev => [...prev, {
+                    scores: [...scores],
+                    isRiichi: [...isRiichi],
+                    dealerIdx,
+                    round: { ...round },
+                    honba,
+                    riichiSticks
+                }]);
+            };
+
+            const undo = () => {
+                if (history.length === 0) return;
+                if (!window.confirm('確定要回上一步嗎？')) return;
+                const last = history[history.length - 1];
+                setScores(last.scores);
+                setIsRiichi(last.isRiichi);
+                setDealerIdx(last.dealerIdx);
+                setRound(last.round);
+                setHonba(last.honba);
+                setRiichiSticks(last.riichiSticks);
+                setHistory(prev => prev.slice(0, -1));
+                setActiveModal(null);
+            };
+
+            const restart = () => {
+                if (!window.confirm('確定要重新開始嗎？\n所有分數與局數將會重置。')) return;
+                setScores([25000, 25000, 25000, 25000]);
+                setIsRiichi([false, false, false, false]);
+                setDealerIdx(0);
+                setRound({ wind: 0, num: 1 });
+                setHonba(0);
+                setRiichiSticks(0);
+                setHistory([]);
+                setActiveModal(null);
+            };
+
+            const FU_LIST = [20, 25, 30, 40, 50, 60, 70, 80, 90, 100, 110];
+            const updateFu = (delta) => {
+                let idx = FU_LIST.indexOf(fu);
+                if (idx === -1) idx = FU_LIST.indexOf(30);
+                const newIdx = Math.max(0, Math.min(FU_LIST.length - 1, idx + delta));
+                setFu(FU_LIST[newIdx]);
+            };
+
+            useEffect(() => {
+                const handleTouch = (e) => {
+                    if (e.touches.length > 1) {
+                        e.preventDefault();
+                    }
+                };
+                document.addEventListener('touchmove', handleTouch, { passive: false });
+                return () => document.removeEventListener('touchmove', handleTouch);
+            }, []);
+
+            const nextRound = (dealerWon, isRyukyoku, dealerTenpai) => {
+                if (dealerWon || (isRyukyoku && dealerTenpai)) {
+                    setHonba(h => h + 1);
+                } else {
+                    setDealerIdx((d) => (d + 1) % 4);
+                    setHonba(isRyukyoku ? honba + 1 : 0);
+                    if (round.num === 4) {
+                        setRound(r => ({ wind: r.wind + 1, num: 1 }));
+                    } else {
+                        setRound(r => ({ ...r, num: r.num + 1 }));
+                    }
+                }
+            };
+
+            const handleRiichi = (playerIdx) => {
+                if (scores[playerIdx] >= 1000 && !isRiichi[playerIdx]) {
+                    saveHistory();
+                    setScores(prev => {
+                        const newScores = [...prev];
+                        newScores[playerIdx] -= 1000;
+                        return newScores;
+                    });
+                    setIsRiichi(prev => {
+                        const newRiichi = [...prev];
+                        newRiichi[playerIdx] = true;
+                        return newRiichi;
+                    });
+                    setRiichiSticks(r => r + 1);
+                }
+                setActiveModal(null);
+            };
+
+            const handleTsumoSubmit = () => {
+                saveHistory();
+                const isDealer = (activePlayer === dealerIdx);
+                const result = MahjongCalc.calculate(han, fu, isDealer, true);
+                const newScores = [...scores];
+                let totalWon = 0;
+
+                for (let i = 0; i < 4; i++) {
+                    if (i !== activePlayer) {
+                        let payment = isDealer ? result.all : (i === dealerIdx ? result.dealer : result.child);
+                        payment += honba * 100;
+                        newScores[i] -= payment;
+                        totalWon += payment;
+                    }
+                }
+
+                totalWon += riichiSticks * 1000;
+                newScores[activePlayer] += totalWon;
+
+                setScores(newScores);
+                setIsRiichi([false, false, false, false]);
+                setRiichiSticks(0);
+                nextRound(isDealer, false, false);
+                setActiveModal(null);
+            };
+
+            const handleRonSubmit = () => {
+                if (targetPlayer === '' || targetPlayer === activePlayer) return;
+                saveHistory();
+                const isDealer = (activePlayer === dealerIdx);
+                const result = MahjongCalc.calculate(han, fu, isDealer, false);
+                const newScores = [...scores];
+                let totalWon = result.total + honba * 300 + riichiSticks * 1000;
+
+                newScores[targetPlayer] -= (result.total + honba * 300);
+                newScores[activePlayer] += totalWon;
+
+                setScores(newScores);
+                setIsRiichi([false, false, false, false]);
+                setRiichiSticks(0);
+                nextRound(isDealer, false, false);
+                setActiveModal(null);
+            };
+
+            const handleRyukyokuSubmit = () => {
+                saveHistory();
+                const deltas = MahjongCalc.calculateRyukyoku(tenpaiList);
+                const newScores = [...scores];
+                for (let i = 0; i < 4; i++) {
+                    newScores[i] += deltas[i];
+                }
+                setScores(newScores);
+                setIsRiichi([false, false, false, false]);
+                nextRound(false, true, tenpaiList[dealerIdx]);
+                setActiveModal(null);
+            };
+
+            const handleEditScoreSubmit = () => {
+                const val = parseInt(editScoreValue, 10);
+                if (!isNaN(val)) {
+                    saveHistory();
+                    const newScores = [...scores];
+                    newScores[activePlayer] = val;
+                    setScores(newScores);
+                }
+                setActiveModal(null);
+            };
+
+            const getPlayerName = (idx) => {
+                const relative = (idx - dealerIdx + 4) % 4;
+                return WINDS[relative] + "家";
+            };
+
+            const modalRotationClass = activePlayer !== null ? `rot-${activePlayer}` : '';
+
+            const getPreviewPoints = () => {
+                if (!activeModal || (activeModal !== 'tsumo' && activeModal !== 'ron')) return null;
+                const isDealer = (activePlayer === dealerIdx);
+                const result = MahjongCalc.calculate(han, fu, isDealer, activeModal === 'tsumo');
+
+                if (activeModal === 'tsumo') {
+                    if (isDealer) {
+                        return `每家支付 ${result.all + honba * 100} 點`;
+                    } else {
+                        return `莊支付 ${result.dealer + honba * 100} / 子支付 ${result.child + honba * 100}`;
+                    }
+                } else {
+                    return `得點：${result.total + honba * 300} 點`;
+                }
+            };
+
+            return (
+                <div className="table-container">
+                    {/* Center Board */}
+                    <div className="center-board">
+                        <div>{WINDS[round.wind]} {round.num} 局</div>
+                        <div className="center-row">
+                            <span className="icon-honba">▮</span> {honba} 本場
+                        </div>
+                        <div className="center-row" onClick={() => {
+                            if (riichiSticks > 0 && confirm('確認退回立直棒？')) setRiichiSticks(r => r - 1);
+                        }}>
+                            <span className="icon-riichi">▮</span> {riichiSticks} 供託
+                        </div>
+                        <div style={{ marginTop: '5px', display: 'flex', gap: '5px' }}>
+                            <button
+                                onClick={() => { setActivePlayer(0); setActiveModal('sys-options'); }}
+                                style={{ background: 'rgba(255,255,255,0.1)', border: 'none', color: '#fff', borderRadius: '4px', padding: '4px 10px', fontSize: '0.8rem', cursor: 'pointer' }}
+                            >
+                                系統選項
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* Players */}
+                    {[0, 1, 2, 3].map((i) => (
+                        <div key={i} className={`player-zone pos-${i} ${i === dealerIdx ? 'dealer' : ''}`}>
+                            {isRiichi[i] && <div className="riichi-stick-indicator"></div>}
+                            <div className="player-header" style={{ width: '85%', display: 'flex' }}>
+                                <span className="player-name">{getPlayerName(i)}</span>
+                                {i === dealerIdx && <span className="dealer-badge">莊</span>}
+                                <span
+                                    style={{ marginLeft: 'auto', fontSize: '0.8rem', background: 'rgba(255,255,255,0.1)', padding: '3px 8px', borderRadius: '6px', cursor: 'pointer' }}
+                                    onClick={() => { setActivePlayer(i); setActiveModal('diff'); }}
+                                >
+                                    點差
+                                </span>
+                            </div>
+                            <div
+                                className={`player-score ${scores[i] < 0 ? 'negative' : ''}`}
+                                onClick={() => {
+                                    setActivePlayer(i);
+                                    setEditScoreValue(scores[i]);
+                                    setActiveModal('score');
+                                }}
+                            >
+                                {scores[i]}
+                            </div>
+
+                            <div className="action-trigger" onClick={() => { setActivePlayer(i); setActiveModal('action'); }}>
+                                操作 ▾
+                            </div>
+                        </div>
+                    ))}
+
+                    {/* Modals */}
+                    {activeModal && (
+                        <div className="modal-overlay" onClick={(e) => { if (e.target.className === 'modal-overlay') setActiveModal(null); }}>
+                            <div className={`modal-content ${modalRotationClass}`}>
+                                <button className="close-btn" onClick={() => setActiveModal(null)}>×</button>
+
+                                {activeModal === 'action' && (
+                                    <>
+                                        <h3 className="modal-title">{getPlayerName(activePlayer)}</h3>
+                                        <div className="action-grid">
+                                            {!isRiichi[activePlayer] && (
+                                                <button className="btn btn-danger btn-block" onClick={() => handleRiichi(activePlayer)}>立直 (-1000)</button>
+                                            )}
+                                            <button className="btn btn-primary" onClick={() => { setHan(1); setFu(30); setActiveModal('tsumo'); }}>自摸</button>
+                                            <button className="btn btn-primary" onClick={() => { setHan(1); setFu(30); setActiveModal('ron'); }}>榮和</button>
+                                            <button className="btn btn-secondary btn-block" onClick={() => {
+                                                setTenpaiList([true, true, true, true]);
+                                                setActiveModal('ryukyoku');
+                                            }}>流局 (無人胡牌)</button>
+                                        </div>
+                                    </>
+                                )}
+
+                                {activeModal === 'diff' && (
+                                    <>
+                                        <h3 className="modal-title">點數差距</h3>
+                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '15px' }}>
+                                            {[0, 1, 2, 3].filter(i => i !== activePlayer).map(i => {
+                                                const diff = scores[i] - scores[activePlayer];
+                                                let diffText = '同分';
+                                                let color = '#fff';
+                                                if (diff < 0) {
+                                                    diffText = `領先 ${Math.abs(diff)}`;
+                                                    color = 'var(--success-color)';
+                                                } else if (diff > 0) {
+                                                    diffText = `落後 ${diff}`;
+                                                    color = 'var(--danger-color)';
+                                                }
+                                                return (
+                                                    <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#111', border: '1px solid #333', padding: '12px', borderRadius: '8px' }}>
+                                                        <span style={{ fontSize: '1.1rem' }}>{getPlayerName(i)}</span>
+                                                        <span style={{ color, fontSize: '1.2rem', fontWeight: 'bold' }}>{diffText}</span>
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                        <button className="btn btn-secondary btn-block" onClick={() => setActiveModal(null)}>返回</button>
+                                    </>
+                                )}
+
+                                {activeModal === 'score' && (
+                                    <>
+                                        <h3 className="modal-title">分數調整</h3>
+                                        <div className="form-group">
+                                            <input type="number" className="form-control" value={editScoreValue} onChange={e => setEditScoreValue(e.target.value)} />
+                                        </div>
+                                        <button className="btn btn-primary btn-block" onClick={handleEditScoreSubmit}>確認更新</button>
+                                    </>
+                                )}
+
+                                {(activeModal === 'tsumo' || activeModal === 'ron') && (
+                                    <>
+                                        <h3 className="modal-title">{activeModal === 'tsumo' ? '自摸結算' : '榮和付點'}</h3>
+                                        {activeModal === 'ron' && (
+                                            <div className="form-group">
+                                                <label>誰放銃？</label>
+                                                <div style={{ display: 'flex', gap: '8px' }}>
+                                                    {[0, 1, 2, 3].filter(i => i !== activePlayer).map(i => (
+                                                        <button
+                                                            key={i}
+                                                            className={`btn ${targetPlayer === i ? 'btn-danger' : 'btn-secondary'}`}
+                                                            style={{ padding: '8px', fontSize: '1rem' }}
+                                                            onClick={(e) => {
+                                                                e.preventDefault();
+                                                                setTargetPlayer(i);
+                                                            }}
+                                                        >
+                                                            {getPlayerName(i)}
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        )}
+                                        <div className="flex-row">
+                                            <div className="form-group" style={{ textAlign: 'center' }}>
+                                                <label>番數</label>
+                                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+                                                    <button className="btn btn-secondary" style={{ padding: '8px', width: '40px' }} onClick={() => setHan(Math.max(1, han - 1))}>-</button>
+                                                    <span style={{ fontSize: '1.4rem', width: '30px', textAlign: 'center' }}>{han}</span>
+                                                    <button className="btn btn-secondary" style={{ padding: '8px', width: '40px' }} onClick={() => setHan(Math.min(13, han + 1))}>+</button>
+                                                </div>
+                                            </div>
+                                            <div className="form-group" style={{ textAlign: 'center' }}>
+                                                <label>符數</label>
+                                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+                                                    <button className="btn btn-secondary" style={{ padding: '8px', width: '40px' }} onClick={() => updateFu(-1)}>-</button>
+                                                    <span style={{ fontSize: '1.4rem', width: '35px', textAlign: 'center' }}>{fu}</span>
+                                                    <button className="btn btn-secondary" style={{ padding: '8px', width: '40px' }} onClick={() => updateFu(1)}>+</button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div style={{ textAlign: 'center', margin: '5px 0 15px', fontSize: '1.2rem', color: 'var(--accent-color)', fontWeight: 'bold' }}>
+                                            {getPreviewPoints()}
+                                        </div>
+                                        <button className="btn btn-primary btn-block" onClick={activeModal === 'tsumo' ? handleTsumoSubmit : handleRonSubmit}>
+                                            確定收點
+                                        </button>
+                                    </>
+                                )}
+
+                                {activeModal === 'ryukyoku' && (
+                                    <>
+                                        <h3 className="modal-title">流局罰符</h3>
+                                        <p style={{ textAlign: 'center', color: '#aaaaaa', margin: '0 0 15px', fontSize: '0.9rem' }}>請勾選 <strong>有聽牌</strong> 的玩家<br />(系統將自動計算並轉移罰符)</p>
+                                        <div className="form-group" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                            {[0, 1, 2, 3].map(i => (
+                                                <label key={i} className="checkbox-label">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={tenpaiList[i]}
+                                                        onChange={(e) => {
+                                                            const v = [...tenpaiList];
+                                                            v[i] = e.target.checked;
+                                                            setTenpaiList(v);
+                                                        }}
+                                                    />
+                                                    {getPlayerName(i)}
+                                                </label>
+                                            ))}
+                                        </div>
+                                        <button className="btn btn-success btn-block" onClick={handleRyukyokuSubmit}>結算流局</button>
+                                    </>
+                                )}
+
+                                {activeModal === 'sys-options' && (
+                                    <>
+                                        <h3 className="modal-title">系統設定</h3>
+                                        <div className="action-grid">
+                                            <button className="btn btn-secondary btn-block" onClick={undo} disabled={history.length === 0} style={{ opacity: history.length === 0 ? 0.5 : 1 }}>
+                                                回上一步 (Undo)
+                                            </button>
+                                            <button className="btn btn-danger btn-block" onClick={restart}>
+                                                重新開始半莊
+                                            </button>
+                                        </div>
+                                    </>
+                                )}
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById("root"));
+        root.render(<App />);
+    </script>
+</body>
+
+</html>
